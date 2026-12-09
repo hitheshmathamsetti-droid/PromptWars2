@@ -26,8 +26,8 @@ def test_requirements_excludes_streamlit_and_folium() -> None:
 def test_vercel_json_and_public_index_html() -> None:
     cfg = json.loads((REPO_ROOT / "vercel.json").read_text(encoding="utf-8"))
     rewrites = cfg.get("rewrites", [])
-    assert {"source": "/api/(.*)", "destination": "/api/index.py"} in rewrites
     assert any(r["destination"] == "/index.html" for r in rewrites)
+    assert not any(r["destination"] == "/api/index.py" for r in rewrites)
 
     html = (REPO_ROOT / "public" / "index.html").read_text(encoding="utf-8")
     assert "leaflet.js" in html
