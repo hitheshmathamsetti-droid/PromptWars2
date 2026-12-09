@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emergency Response &amp; Supply Chain Command Center</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --safe: #047857;
+      --safe-bg: #ecfdf5;
+      --focus: #2563eb;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--primary);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      z-index: 2000;
+    }
+    .skip-link:focus { left: 0.5rem; top: 0.5rem; }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 1024px) {
+      .app-shell { grid-template-columns: 1fr; }
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .main-content {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    h1, h2, h3 { margin: 0; color: var(--text); }
+    h1 { font-size: 1.45rem; }
+    h2 { font-size: 1.1rem; margin-bottom: 0.45rem; }
+    h3 { font-size: 0.98rem; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.9rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.75rem;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-value { font-size: 1.35rem; font-weight: 700; margin: 0.2rem 0; }
+    .kpi-delta { font-size: 0.82rem; font-weight: 600; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.48rem;
+      border-radius: 0.35rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid currentColor;
+      white-space: nowrap;
+    }
+    .badge-high { color: var(--danger); background: var(--danger-bg); }
+    .badge-med { color: var(--warn); background: var(--warn-bg); }
+    .badge-safe { color: var(--safe); background: var(--safe-bg); }
+
+    .alert-banner {
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      border: 2px solid;
+    }
+    .alert-error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+    .alert-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+    .alert-info { background: #eff6ff; color: #1e3a8a; border-color: #3b82f6; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    button, .btn {
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 0.45rem 0.75rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:hover { background: var(--surface-alt); }
+    button.btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    button.btn-primary:hover { background: var(--primary-hover); }
+    button.btn-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+    button.btn-active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 0.25rem; }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 0.4rem;
+      font: inherit;
+      font-size: 0.9rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 0.85rem;
+    }
+    @media (max-width: 900px) { .controls-grid { grid-template-columns: 1fr; } }
+
+    .layer-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.9rem;
+      margin: 0.5rem 0;
+    }
+    .layer-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    #map {
+      width: 100%;
+      height: 460px;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+
+    .map-pin-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      margin-top: 0.5rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.55rem;
+      text-align: left;
+    }
+    th { background: var(--surface-alt); font-weight: 700; }
+
+    .chat-history {
+      flex: 1;
+      min-height: 220px;
+      max-height: 380px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 0.45rem;
+      padding: 0.6rem;
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .chat-msg {
+      padding: 0.5rem 0.65rem;
+      border-radius: 0.45rem;
+      font-size: 0.86rem;
+      border: 1px solid var(--border);
+    }
+    .chat-user { background: #eff6ff; align-self: flex-end; max-width: 92%; }
+    .chat-assistant { background: #ffffff; align-self: flex-start; max-width: 96%; }
+
+    .hitl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.75rem;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-region" class="skip-link">Skip to main command center</a>
+
+  <div class="app-shell">
+    <!-- Sidebar: Role Access + AI Assistant Chat -->
+    <aside class="sidebar" aria-label="Command access and AI assistant">
+      <div>
+        <h2>Command Access</h2>
+        <div style="margin-bottom:0.55rem;">
+          <label for="role-select">Active operator role (X-Role)</label>
+          <select id="role-select">
+            <option value="HQ_COMMANDER" selected>HQ_COMMANDER</option>
+            <option value="FIELD_RESPONDER">FIELD_RESPONDER</option>
+            <option value="SUPPLIER">SUPPLIER</option>
+          </select>
+        </div>
+        <div style="margin-bottom:0.55rem;">
+          <label for="role-secret-input">Role secret (X-Role-Secret)</label>
+          <input id="role-secret-input" type="password" value="dev-secret" placeholder="Enter APP_ROLE_SECRET" />
+        </div>
+        <button id="btn-refresh" type="button" class="btn-primary" style="width:100%;">
+          Refresh Live State
+        </button>
+      </div>
+
+      <hr style="width:100%;border:0;border-top:1px solid var(--border);" />
+
+      <section aria-label="AI coordinator assistant" style="display:flex;flex-direction:column;gap:0.55rem;flex:1;">
+        <h2>AI Coordinator Assistant</h2>
+        <p class="muted" style="margin:0;">Ask live status questions or trigger autonomous coordinator actions.</p>
+        <div class="btn-row">
+          <button type="button" class="chip-btn" data-prompt="What is the current operational status?">Status</button>
+          <button type="button" class="chip-btn" data-prompt="Run autonomous dispatch cycle now">Run Cycle</button>
+          <button type="button" class="chip-btn" data-prompt="Simulate flash flood">Flash Flood</button>
+          <button type="button" class="chip-btn" data-prompt="Switch comms mode to BLE Mesh">BLE Mesh</button>
+        </div>
+        <div id="chat-history" class="chat-history" aria-live="polite"></div>
+        <form id="assistant-form" style="display:flex;gap:0.4rem;">
+          <label for="assistant-input" class="sr-only">Natural language coordinator command</label>
+          <input id="assistant-input" type="text" placeholder="Ask status or command coordinator..." required />
+          <button type="submit" class="btn-primary">Send</button>
+        </form>
+      </section>
+    </aside>
+
+    <!-- Main Command Center -->
+    <main id="main-region" class="main-content">
+      <header>
+        <h1>Emergency Response &amp; Supply Chain Command Center</h1>
+        <p class="muted" style="margin:0.2rem 0 0;">
+          Accessible command view pairing icons, line/circle patterns, and explicit text badges (HIGH / MED / SAFE).
+        </p>
+      </header>
+
+      <div id="error-banner" class="alert-banner alert-error" role="alert" style="display:none;"></div>
+      <div id="hq-pins-banner" class="alert-banner alert-error" role="alert" style="display:none;"></div>
+
+      <!-- Top KPI Bar -->
+      <section class="kpi-grid" aria-label="Operational status metrics">
+        <div class="card">
+          <div class="kpi-label">Weather Severity</div>
+          <div id="kpi-weather" class="kpi-value">--</div>
+          <div id="kpi-weather-sub" class="kpi-delta muted">--</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">HQ SOS &amp; Watchdog Pins</div>
+          <div id="kpi-pins" class="kpi-value">0</div>
+          <div id="kpi-pins-sub" class="kpi-delta">NOMINAL</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">HITL Approval Holds</div>
+          <div id="kpi-hitl" class="kpi-value">0</div>
+          <div id="kpi-hitl-sub" class="kpi-delta">CLEAR</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Comms Mode &amp; Queue</div>
+          <div id="kpi-comms" class="kpi-value">INTERNET</div>
+          <div id="kpi-comms-sub" class="kpi-delta muted">0 unsynced</div>
+        </div>
+      </section>
+
+      <!-- Comms Mode Switcher & Live Disaster Simulator -->
+      <section class="controls-grid" aria-label="Communications and simulation controls">
+        <div class="card">
+          <h2>Comms Mode &amp; Offline Queue</h2>
+          <div class="btn-row" role="group" aria-label="Communications mode selector">
+            <button type="button" class="comms-btn" data-mode="INTERNET">Internet (Live)</button>
+            <button type="button" class="comms-btn" data-mode="BLE_MESH_QUEUE">BLE Mesh Queue</button>
+            <button type="button" class="comms-btn" data-mode="FM_BROADCAST_RECEIVE_ONLY">FM Broadcast (Rx Only)</button>
+          </div>
+          <p id="comms-queue-summary" class="muted" style="margin:0.5rem 0 0;">Queued packets: 0 total | 0 unsynced.</p>
+          <pre id="comms-last-packet" style="margin:0.4rem 0 0;font-size:0.8rem;background:var(--surface-alt);padding:0.4rem;border-radius:0.35rem;display:none;"></pre>
+        </div>
+
+        <div class="card">
+          <h2>Live Disaster Simulator &amp; Coordinator</h2>
+          <div class="btn-row">
+            <button id="btn-dispatch-cycle" type="button" class="btn-primary">Run Dispatch Cycle</button>
+            <button type="button" class="sim-btn" data-event="flash_flood">Sim: Flash Flood</button>
+            <button type="button" class="sim-btn" data-event="camp_surge">Sim: Camp Surge</button>
+            <button type="button" class="sim-btn" data-event="vehicle_sos">Sim: Vehicle SOS</button>
+            <button type="button" class="sim-btn" data-event="network_outage">Sim: Net Outage</button>
+            <button id="btn-reset" type="button">Reset Scenario</button>
+          </div>
+          <div class="btn-row" style="margin-top:0.65rem;align-items:center;">
+            <label class="layer-check">
+              <input id="toggle-live-gps" type="checkbox" />
+              Use My Live GPS (navigator.geolocation)
+            </label>
+            <label class="layer-check">
+              <input id="toggle-vehicle-move" type="checkbox" />
+              Live Vehicle Movement (3s tick)
+            </label>
+            <span id="live-gps-status" class="muted"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- HITL Approval Cards -->
+      <section id="hitl-section" class="card" style="display:none;" aria-label="Human-in-the-loop high risk approvals">
+        <h2>Human-in-the-Loop (HITL) High-Risk Dispatch Approvals (Danger &gt; 75%)</h2>
+        <div id="hitl-cards" class="hitl-grid"></div>
+      </section>
+
+      <!-- Live Geospatial Map -->
+      <section class="card" aria-label="Live geospatial operations map">
+        <h2>Live Geospatial Operations Map</h2>
+        <p class="muted" style="margin:0;">
+          Pattern + text encoding: Solid circles = Active danger | Dashed circles = Past danger | Dashed red = Blocked/High | Dotted blue = Rerouted | Solid green = Safe active route.
+        </p>
+        <div id="layer-filters" class="layer-filters" role="group" aria-label="Map layer filters"></div>
+        <div id="map" role="region" aria-label="Interactive emergency logistics map"></div>
+      </section>
+
+      <!-- Operations Panels -->
+      <section class="card" aria-label="Operations panels">
+        <div class="tabs-bar" role="tablist" aria-label="Operations views">
+          <button type="button" role="tab" aria-selected="true" class="tab-btn btn-active" data-tab="panel-camps">Camp Burn-Rate Countdowns</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="panel-vehicles">Vehicles &amp; Dispatches</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="panel-responder">Responder 2-Tap &amp; SOS</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="panel-logs">Agent Activity &amp; Negotiation Log</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-btn" data-tab="panel-table">Accessible Node Risk Table</button>
+        </div>
+
+        <div id="panel-camps" class="tab-panel active">
+          <div id="camp-cards" class="cards-grid"></div>
+        </div>
+
+        <div id="panel-vehicles" class="tab-panel">
+          <h3 style="margin-top:0.75rem;">Active &amp; Pending Relief Dispatches</h3>
+          <div id="orders-table-wrap"></div>
+          <h3 style="margin-top:1rem;">Rescue Team Fleet Telemetry</h3>
+          <div id="teams-table-wrap"></div>
+        </div>
+
+        <div id="panel-responder" class="tab-panel">
+          <div class="cards-grid">
+            <div class="card">
+              <h3>Responder 2-Tap Field Report</h3>
+              <div style="margin:0.5rem 0;">
+                <label for="reporter-id-input">Responder unit ID</label>
+                <input id="reporter-id-input" type="text" value="field-unit-01" />
+              </div>
+              <div style="margin:0.5rem 0;">
+                <label for="segment-select">Tap 1: Select road segment</label>
+                <select id="segment-select"></select>
+              </div>
+              <p class="muted" style="margin:0.4rem 0;">Tap 2: Submit road condition</p>
+              <div class="btn-row">
+                <button type="button" class="tap-report-btn" data-status="Flooded">Flooded</button>
+                <button type="button" class="tap-report-btn btn-danger" data-status="Blocked">Blocked</button>
+                <button type="button" class="tap-report-btn btn-primary" data-status="Safe">Safe</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>1-Tap SOS &amp; Stalled-Team Watchdog</h3>
+              <div style="margin:0.5rem 0;">
+                <label for="sos-node-select">Fallback node (when Live GPS is off)</label>
+                <select id="sos-node-select"></select>
+              </div>
+              <div style="margin:0.5rem 0;">
+                <label for="sos-desc-input">Emergency description</label>
+                <input id="sos-desc-input" type="text" value="Road collapse and medical evacuation requested" />
+              </div>
+              <div class="btn-row">
+                <button id="btn-trigger-sos" type="button" class="btn-danger">Trigger 1-Tap SOS</button>
+                <button id="btn-run-watchdog" type="button">Run Watchdog Check</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-logs" class="tab-panel">
+          <div id="briefing-box" class="alert-banner alert-info" style="margin-top:0.75rem;display:none;"></div>
+          <div class="btn-row" style="margin-top:0.65rem;" role="group" aria-label="Filter logs by agent role">
+            <label class="layer-check"><input type="checkbox" class="log-role-chk" value="coordinator" checked /> coordinator</label>
+            <label class="layer-check"><input type="checkbox" class="log-role-chk" value="triage" checked /> triage</label>
+            <label class="layer-check"><input type="checkbox" class="log-role-chk" value="hazard_monitor" checked /> hazard_monitor</label>
+            <label class="layer-check"><input type="checkbox" class="log-role-chk" value="inventory" checked /> inventory</label>
+            <label class="layer-check"><input type="checkbox" class="log-role-chk" value="routing" checked /> routing</label>
+            <label class="layer-check"><input type="checkbox" class="log-role-chk" value="system" checked /> system</label>
+          </div>
+          <div id="logs-table-wrap"></div>
+        </div>
+
+        <div id="panel-table" class="tab-panel">
+          <div id="nodes-table-wrap"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const LAYERS_LIST = [
+      "Warehouses",
+      "Ready Hubs",
+      "Camps",
+      "Evacuation Sites",
+      "Delivery Points",
+      "Rescue Teams",
+      "Past Danger Zones",
+      "Active Danger Zones",
+      "Safe & Rerouted Paths",
+    ];
+
+    const enabledLayers = new Set(LAYERS_LIST);
+    let currentState = null;
+    let liveGps = null;
+    let gpsWatchId = null;
+    let vehicleTimer = null;
+
+    // Initialize Leaflet map
+    const map = L.map("map").setView([37.774, -122.42], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+    const mapLayerGroup = L.layerGroup().addTo(map);
+
+    function esc(val) {
+      return String(val ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function dangerBadge(rate, isBlocked = false, isFlooded = false) {
+      const r = Math.round(Number(rate || 0));
+      if (isBlocked) return { label: `BLOCKED ${r}%`, cls: "badge-high" };
+      if (isFlooded) return { label: `FLOODED ${r}%`, cls: "badge-high" };
+      if (r >= 70) return { label: `HIGH ${r}%`, cls: "badge-high" };
+      if (r >= 40) return { label: `MED ${r}%`, cls: "badge-med" };
+      return { label: `SAFE ${r}%`, cls: "badge-safe" };
+    }
+
+    function apiHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "X-Role": document.getElementById("role-select").value,
+        "X-Role-Secret": document.getElementById("role-secret-input").value,
+      };
+    }
+
+    async function apiFetch(path, options = {}) {
+      const banner = document.getElementById("error-banner");
+      const res = await fetch(`/api${path}`, {
+        ...options,
+        headers: { ...apiHeaders(), ...(options.headers || {}) },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.detail || `HTTP ${res.status}`;
+        banner.textContent = `Backend Error: ${msg}`;
+        banner.style.display = "block";
+        throw new Error(msg);
+      }
+      banner.style.display = "none";
+      return data;
+    }
+
+    async function refreshState() {
+      try {
+        currentState = await apiFetch("/state");
+        renderAll(currentState);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function buildLayerControls() {
+      const container = document.getElementById("layer-filters");
+      container.innerHTML = "";
+      for (const name of LAYERS_LIST) {
+        const label = document.createElement("label");
+        label.className = "layer-check";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = enabledLayers.has(name);
+        chk.addEventListener("change", () => {
+          if (chk.checked) enabledLayers.add(name);
+          else enabledLayers.delete(name);
+          if (currentState) renderMap(currentState);
+        });
+        label.appendChild(chk);
+        label.appendChild(document.createTextNode(name));
+        container.appendChild(label);
+      }
+    }
+
+    function makePinIcon(tag, bgColor) {
+      return L.divIcon({
+        className: "",
+        html: `<span class="map-pin-badge" style="background:${bgColor};">${esc(tag)}</span>`,
+        iconSize: [52, 22],
+        iconAnchor: [26, 11],
+      });
+    }
+
+    function renderMap(state) {
+      mapLayerGroup.clearLayers();
+      const nodes = state.nodes || [];
+      const segments = state.segments || [];
+      const hazards = state.hazards || [];
+      const teams = state.teams || [];
+      const hqPins = state.hq_pins || [];
+      const activeRoutes = state.active_routes || {};
+      const segRisks = (state.network_risk && state.network_risk.segment_risks) || {};
+      const zoneRisks = (state.network_risk && state.network_risk.zone_risks) || {};
+      const nodeById = Object.fromEntries(nodes.map((n) => [n.id, n]));
+
+      // 1. Safe & Rerouted Paths
+      if (enabledLayers.has("Safe & Rerouted Paths")) {
+        const activeSegs = new Set();
+        const reroutedSegs = new Set();
+        Object.values(activeRoutes).forEach((r) => {
+          (r.segment_ids || []).forEach((sid) => {
+            activeSegs.add(sid);
+            if (r.recalculated) reroutedSegs.add(sid);
+          });
+        });
+
+        for (const seg of segments) {
+          const r = segRisks[seg.id] || {};
+          const d = Number(r.danger_rate || 0);
+          const badge = dangerBadge(d, r.is_blocked, r.is_flooded);
+          let color = "#475569";
+          let dashArray = null;
+          let weight = 3;
+          let kind = "ROAD";
+
+          if (r.is_blocked || d >= 70) {
+            color = "#b91c1c";
+            dashArray = "8 6";
+            weight = 5;
+            kind = "BLOCKED/HIGH";
+          } else if (reroutedSegs.has(seg.id)) {
+            color = "#1d4ed8";
+            dashArray = "4 4";
+            weight = 6;
+            kind = "REROUTED";
+          } else if (activeSegs.has(seg.id)) {
+            color = "#047857";
+            weight = 6;
+            kind = "ACTIVE SAFE";
+          } else if (d >= 40 || r.is_flooded) {
+            color = "#b45309";
+            dashArray = "6 4";
+            weight = 4;
+            kind = "CAUTION";
+          }
+
+          L.polyline(
+            [
+              [seg.start_gps.latitude, seg.start_gps.longitude],
+              [seg.end_gps.latitude, seg.end_gps.longitude],
+            ],
+            { color, weight, dashArray, opacity: 0.9 }
+          )
+            .bindTooltip(`[${badge.label}] ${seg.id} (${seg.terrain}) - ${kind}`)
+            .addTo(mapLayerGroup);
+        }
+
+        Object.entries(activeRoutes).forEach(([orderId, route]) => {
+          if (route.fallback_airdrop_used && nodeById[route.origin_node_id] && nodeById[route.destination_node_id]) {
+            const o = nodeById[route.origin_node_id];
+            const dst = nodeById[route.destination_node_id];
+            L.polyline(
+              [
+                [o.gps.latitude, o.gps.longitude],
+                [dst.gps.latitude, dst.gps.longitude],
+              ],
+              { color: "#6d28d9", weight: 5, dashArray: "2 8" }
+            )
+              .bindTooltip(`[DRONE AIRDROP] ${orderId}: ${o.id} -> ${dst.id}`)
+              .addTo(mapLayerGroup);
+          }
+        });
+      }
+
+      // 2. Past & Active Danger Zones
+      for (const h of hazards) {
+        const isActive = h.status === "active";
+        const layerName = isActive ? "Active Danger Zones" : "Past Danger Zones";
+        if (!enabledLayers.has(layerName)) continue;
+        const badge = dangerBadge(h.danger_rate);
+        const color = isActive ? (h.danger_rate >= 70 ? "#b91c1c" : "#b45309") : "#475569";
+        L.circle([h.center.latitude, h.center.longitude], {
+          radius: Number(h.radius_km) * 1000,
+          color,
+          weight: 2.5,
+          dashArray: isActive ? null : "8 6",
+          fillColor: color,
+          fillOpacity: isActive ? 0.24 : 0.12,
+        })
+          .bindTooltip(`[${isActive ? "ACTIVE" : "PAST"} | ${badge.label}] ${h.name}`)
+          .addTo(mapLayerGroup);
+      }
+
+      if (enabledLayers.has("Active Danger Zones")) {
+        for (const pin of hqPins) {
+          L.marker([pin.gps.latitude, pin.gps.longitude], {
+            icon: makePinIcon(`PIN:${pin.severity.toUpperCase()}`, "#991b1b"),
+          })
+            .bindTooltip(`[HQ PIN] ${pin.source_id}: ${pin.reason}`)
+            .addTo(mapLayerGroup);
+        }
+      }
+
+      // 3. Location Nodes
+      const typeLayerMap = {
+        warehouse: ["Warehouses", "[WH]", "#1e3a8a"],
+        ready_hub: ["Ready Hubs", "[HUB]", "#0369a1"],
+        camp: ["Camps", "[CAMP]", "#c2410c"],
+        evacuation_site: ["Evacuation Sites", "[EVAC]", "#6d28d9"],
+        delivery_point: ["Delivery Points", "[DROP]", "#047857"],
+      };
+      for (const n of nodes) {
+        const cfg = typeLayerMap[n.node_type];
+        if (!cfg || !enabledLayers.has(cfg[0])) continue;
+        const zr = zoneRisks[n.id] || {};
+        const badge = dangerBadge(zr.danger_rate || 0, zr.is_blocked, zr.is_flooded);
+        L.marker([n.gps.latitude, n.gps.longitude], {
+          icon: makePinIcon(cfg[1], cfg[2]),
+        })
+          .bindPopup(`<strong>${esc(cfg[1])} ${esc(n.name)}</strong><br/>Risk: <strong>${esc(badge.label)}</strong><br/>Occupancy: ${n.current_occupancy}/${n.capacity}`)
+          .bindTooltip(`${cfg[1]} ${n.name} (${badge.label})`)
+          .addTo(mapLayerGroup);
+      }
+
+      // 4. Rescue Teams
+      if (enabledLayers.has("Rescue Teams")) {
+        for (const t of teams) {
+          const color = t.status === "available" ? "#047857" : t.status === "en_route" ? "#1d4ed8" : "#0f172a";
+          L.marker([t.gps.latitude, t.gps.longitude], {
+            icon: makePinIcon(`TEAM:${t.status.toUpperCase()}`, color),
+          })
+            .bindPopup(`<strong>${esc(t.name)}</strong> (${esc(t.id)})<br/>Vehicle: ${esc(t.vehicle_type)}<br/>Status: ${esc(t.status)}`)
+            .bindTooltip(`[TEAM ${t.status.toUpperCase()}] ${t.name} (${t.vehicle_type})`)
+            .addTo(mapLayerGroup);
+        }
+      }
+
+      // 5. Live Responder Browser GPS
+      if (liveGps) {
+        L.circle([liveGps.latitude, liveGps.longitude], {
+          radius: liveGps.accuracy_m || 25,
+          color: "#6d28d9",
+          dashArray: "5 5",
+          fillOpacity: 0.12,
+        }).addTo(mapLayerGroup);
+        L.marker([liveGps.latitude, liveGps.longitude], {
+          icon: makePinIcon("MY GPS", "#6d28d9"),
+        })
+          .bindTooltip(`[MY LIVE GPS] ${liveGps.latitude.toFixed(5)}, ${liveGps.longitude.toFixed(5)}`)
+          .addTo(mapLayerGroup);
+      }
+    }
+
+    function renderAll(state) {
+      // KPIs
+      const wSev = Number((state.weather && state.weather.severity) || 0);
+      const wBadge = dangerBadge(wSev);
+      document.getElementById("kpi-weather").textContent = wBadge.label;
+      document.getElementById("kpi-weather-sub").textContent = `${Number((state.weather && state.weather.precipitation_mm_hr) || 0).toFixed(0)} mm/hr rain`;
+
+      const pins = state.hq_pins || [];
+      document.getElementById("kpi-pins").textContent = String(pins.length);
+      document.getElementById("kpi-pins-sub").textContent = pins.length ? "ACTIVE ALERT" : "NOMINAL";
+      const pinsBanner = document.getElementById("hq-pins-banner");
+      if (pins.length) {
+        pinsBanner.textContent = `HQ Incident Pins (${pins.length}): ` + pins.slice(-3).map((p) => `[${p.severity.toUpperCase()}] ${p.source_id}: ${p.reason}`).join(" | ");
+        pinsBanner.style.display = "block";
+      } else {
+        pinsBanner.style.display = "none";
+      }
+
+      const hitlIds = state.hitl_pending_order_ids || [];
+      document.getElementById("kpi-hitl").textContent = String(hitlIds.length);
+      document.getElementById("kpi-hitl-sub").textContent = hitlIds.length ? "ACTION REQUIRED" : "CLEAR";
+
+      const queue = state.offline_queue || [];
+      const unsynced = queue.filter((p) => !p.synced).length;
+      document.getElementById("kpi-comms").textContent = state.comms_mode || "INTERNET";
+      document.getElementById("kpi-comms-sub").textContent = `${unsynced} unsynced packet(s)`;
+      document.getElementById("comms-queue-summary").textContent = `Queued packets: ${queue.length} total | ${unsynced} pending sync on Internet return.`;
+
+      const lastPktEl = document.getElementById("comms-last-packet");
+      if (queue.length) {
+        lastPktEl.textContent = queue[queue.length - 1].compact_payload;
+        lastPktEl.style.display = "block";
+      } else {
+        lastPktEl.style.display = "none";
+      }
+
+      document.querySelectorAll(".comms-btn").forEach((btn) => {
+        btn.classList.toggle("btn-active", btn.dataset.mode === state.comms_mode);
+      });
+
+      // HITL Cards
+      const hitlSec = document.getElementById("hitl-section");
+      const hitlCards = document.getElementById("hitl-cards");
+      const ordersById = Object.fromEntries((state.orders || []).map((o) => [o.id, o]));
+      const routes = state.active_routes || {};
+      if (hitlIds.length) {
+        hitlSec.style.display = "block";
+        hitlCards.innerHTML = hitlIds.map((oid) => {
+          const ord = ordersById[oid];
+          if (!ord) return "";
+          const rt = routes[oid] || {};
+          const badge = dangerBadge(rt.max_segment_danger_rate || 80);
+          return `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                <strong>Order ${esc(oid)}</strong>
+                <span class="badge ${badge.cls}">${esc(badge.label)}</span>
+              </div>
+              <p class="muted" style="margin:0.4rem 0;">
+                Route: <code>${esc(ord.origin_node_id)}</code> &rarr; <code>${esc(ord.destination_node_id)}</code><br/>
+                Vehicle: <strong>${esc(rt.recommended_vehicle || "drone_airdrop")}</strong> | Priority: ${esc(ord.priority.toUpperCase())}
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn-primary hitl-approve" data-id="${esc(oid)}">Approve Dispatch</button>
+                <button type="button" class="btn-danger hitl-reject" data-id="${esc(oid)}">Reject</button>
+              </div>
+            </div>`;
+        }).join("");
+        hitlCards.querySelectorAll(".hitl-approve").forEach((b) =>
+          b.addEventListener("click", () => handleHitl(b.dataset.id, "approve"))
+        );
+        hitlCards.querySelectorAll(".hitl-reject").forEach((b) =>
+          b.addEventListener("click", () => handleHitl(b.dataset.id, "reject"))
+        );
+      } else {
+        hitlSec.style.display = "none";
+        hitlCards.innerHTML = "";
+      }
+
+      // Camps
+      const zoneRisks = (state.network_risk && state.network_risk.zone_risks) || {};
+      document.getElementById("camp-cards").innerHTML = (state.camp_assessments || []).map((c) => {
+        const zr = zoneRisks[c.camp_id] || {};
+        const badge = dangerBadge(zr.danger_rate || 0, zr.is_blocked, zr.is_flooded);
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+              <h3>${esc(c.camp_name)}</h3>
+              <span class="badge ${badge.cls}">${esc(badge.label)}</span>
+            </div>
+            <div style="font-size:1.2rem;font-weight:700;margin:0.35rem 0;">
+              ${esc(c.hours_remaining)} hrs remaining
+            </div>
+            <p class="muted" style="margin:0;">
+              Limiting: <strong>${esc(c.limiting_resource.toUpperCase())}</strong> |
+              Rescued: <strong>${c.rescued_headcount}</strong> |
+              Triage: <strong>${c.triage_score}/100</strong> (${esc(c.urgency.toUpperCase())})
+            </p>
+            <ul style="margin:0.45rem 0 0;padding-left:1.1rem;font-size:0.84rem;">
+              <li>Water deficit: ${c.water_deficit_liters} L (${c.water_hours_remaining}h)</li>
+              <li>Food deficit: ${c.food_deficit_packs} packs (${c.food_hours_remaining}h)</li>
+              <li>Medical deficit: ${c.medical_deficit_kits} kits (${c.medical_hours_remaining}h)</li>
+            </ul>
+          </div>`;
+      }).join("");
+
+      // Orders & Teams tables
+      const orders = state.orders || [];
+      document.getElementById("orders-table-wrap").innerHTML = orders.length
+        ? `<table><thead><tr><th>Order</th><th>Corridor</th><th>Status</th><th>Vehicle</th><th>Team</th><th>Risk</th><th>Rerouted</th><th>ETA</th></tr></thead><tbody>` +
+          orders.map((o) => {
+            const rt = routes[o.id] || {};
+            const badge = rt.node_path ? dangerBadge(rt.max_segment_danger_rate || 0) : { label: "PENDING", cls: "badge-med" };
+            const pathStr = (rt.node_path || [o.origin_node_id, o.destination_node_id]).join(" -> ");
+            return `<tr>
+              <td>${esc(o.id)}</td>
+              <td>${esc(pathStr)}</td>
+              <td>${esc(o.status.toUpperCase())}</td>
+              <td><strong>${esc(rt.recommended_vehicle || "unassigned")}</strong></td>
+              <td>${esc(o.assigned_team_id || "UNASSIGNED")}</td>
+              <td><span class="badge ${badge.cls}">${esc(badge.label)}</span></td>
+              <td>${rt.recalculated ? "YES" : "NO"}</td>
+              <td>${rt.estimated_time_minutes ?? 0} min</td>
+            </tr>`;
+          }).join("") + `</tbody></table>`
+        : `<p class="muted">No orders yet. Click "Run Dispatch Cycle" to generate and route orders.</p>`;
+
+      document.getElementById("teams-table-wrap").innerHTML =
+        `<table><thead><tr><th>Team</th><th>Name</th><th>Status</th><th>Vehicle</th><th>Cold Chain</th><th>Order</th></tr></thead><tbody>` +
+        (state.teams || []).map((t) => `<tr>
+          <td>${esc(t.id)}</td>
+          <td>${esc(t.name)}</td>
+          <td>${esc(t.status.toUpperCase())}</td>
+          <td>${esc(t.vehicle_type)}</td>
+          <td>${t.cold_chain_capable ? "YES" : "NO"}</td>
+          <td>${esc(t.assigned_order_id || "NONE")}</td>
+        </tr>`).join("") + `</tbody></table>`;
+
+      // Responder selects (preserve selection if present)
+      const segSelect = document.getElementById("segment-select");
+      const prevSeg = segSelect.value;
+      segSelect.innerHTML = (state.segments || []).map((s) => `<option value="${esc(s.id)}">${esc(s.id)} (${esc(s.terrain)})</option>`).join("");
+      if (prevSeg) segSelect.value = prevSeg;
+
+      const nodeSelect = document.getElementById("sos-node-select");
+      const prevNode = nodeSelect.value;
+      nodeSelect.innerHTML = (state.nodes || []).map((n) => `<option value="${esc(n.id)}">${esc(n.name)} (${esc(n.id)})</option>`).join("");
+      if (prevNode) nodeSelect.value = prevNode;
+
+      // Briefing & Negotiation Logs
+      const briefingBox = document.getElementById("briefing-box");
+      if (state.last_briefing) {
+        briefingBox.textContent = `Latest Coordinator Briefing (${state.last_briefing.cycle_status}): ${state.last_briefing.executive_summary}`;
+        briefingBox.style.display = "block";
+      } else {
+        briefingBox.style.display = "none";
+      }
+      renderLogs(state);
+
+      // Accessible Nodes Table
+      document.getElementById("nodes-table-wrap").innerHTML =
+        `<table><thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Risk Badge</th><th>Occupancy</th></tr></thead><tbody>` +
+        (state.nodes || []).map((n) => {
+          const zr = zoneRisks[n.id] || {};
+          const badge = dangerBadge(zr.danger_rate || 0, zr.is_blocked, zr.is_flooded);
+          return `<tr>
+            <td>${esc(n.id)}</td>
+            <td>${esc(n.name)}</td>
+            <td>${esc(n.node_type)}</td>
+            <td><span class="badge ${badge.cls}">${esc(badge.label)}</span></td>
+            <td>${n.current_occupancy}/${n.capacity}</td>
+          </tr>`;
+        }).join("") + `</tbody></table>`;
+
+      renderMap(state);
+    }
+
+    function renderLogs(state) {
+      const allowed = new Set(
+        Array.from(document.querySelectorAll(".log-role-chk:checked")).map((c) => c.value)
+      );
+      const entries = [...(state.negotiation_trace || [])]
+        .reverse()
+        .filter((e) => allowed.has(e.agent_role))
+        .slice(0, 50);
+
+      document.getElementById("logs-table-wrap").innerHTML =
+        `<table><thead><tr><th>Time</th><th>Agent</th><th>Role</th><th>Level</th><th>Action</th><th>Summary</th></tr></thead><tbody>` +
+        entries.map((e) => `<tr>
+          <td>${esc(e.timestamp)}</td>
+          <td>${esc(e.agent_name)}</td>
+          <td>${esc(e.agent_role.toUpperCase())}</td>
+          <td>${esc(e.level.toUpperCase())}</td>
+          <td>${esc(e.action)}</td>
+          <td>${esc(e.summary)}</td>
+        </tr>`).join("") + `</tbody></table>`;
+    }
+
+    async function handleHitl(orderId, decision) {
+      const role = document.getElementById("role-select").value;
+      await apiFetch(`/hitl/${encodeURIComponent(orderId)}/${decision}`, {
+        method: "POST",
+        body: JSON.stringify({ approver_id: role, reason: `Dashboard ${decision}` }),
+      });
+      await refreshState();
+    }
+
+    async function sendAssistant(promptText) {
+      const historyEl = document.getElementById("chat-history");
+      historyEl.insertAdjacentHTML("beforeend", `<div class="chat-msg chat-user"><strong>You:</strong> ${esc(promptText)}</div>`);
+      try {
+        const res = await apiFetch("/assistant/command", {
+          method: "POST",
+          body: JSON.stringify({ command: promptText }),
+        });
+        const engine = res.used_fallback ? "Rule Fallback" : "Gemini 3.8 Flash";
+        historyEl.insertAdjacentHTML(
+          "beforeend",
+          `<div class="chat-msg chat-assistant"><strong>Assistant:</strong> ${esc(res.message)}<div class="muted">${esc(res.action_plan.action)} | ${esc(engine)}</div></div>`
+        );
+        await refreshState();
+      } catch (err) {
+        historyEl.insertAdjacentHTML(
+          "beforeend",
+          `<div class="chat-msg chat-assistant" style="color:var(--danger);"><strong>Error:</strong> ${esc(err.message)}</div>`
+        );
+      }
+      historyEl.scrollTop = historyEl.scrollHeight;
+    }
+
+    // Event bindings
+    document.getElementById("btn-refresh").addEventListener("click", refreshState);
+    document.getElementById("btn-dispatch-cycle").addEventListener("click", async () => {
+      await apiFetch("/dispatch/cycle", { method: "POST" });
+      await refreshState();
+    });
+    document.getElementById("btn-reset").addEventListener("click", async () => {
+      await apiFetch("/reset", { method: "POST" });
+      await refreshState();
+    });
+
+    document.querySelectorAll(".sim-btn").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        await apiFetch(`/simulate/${btn.dataset.event}`, { method: "POST" });
+        await refreshState();
+      })
+    );
+
+    document.querySelectorAll(".comms-btn").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        await apiFetch("/comms/mode", {
+          method: "POST",
+          body: JSON.stringify({ mode: btn.dataset.mode }),
+        });
+        await refreshState();
+      })
+    );
+
+    document.querySelectorAll(".tap-report-btn").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const reporter_id = document.getElementById("reporter-id-input").value.trim() || "field-unit-01";
+        const segment_id = document.getElementById("segment-select").value;
+        const body = { reporter_id, status: btn.dataset.status, segment_id };
+        if (liveGps) body.gps = { latitude: liveGps.latitude, longitude: liveGps.longitude };
+        await apiFetch("/reports/field", { method: "POST", body: JSON.stringify(body) });
+        await refreshState();
+      })
+    );
+
+    document.getElementById("btn-trigger-sos").addEventListener("click", async () => {
+      const reporter_id = document.getElementById("reporter-id-input").value.trim() || "field-unit-01";
+      const nodeId = document.getElementById("sos-node-select").value;
+      const description = document.getElementById("sos-desc-input").value.trim() || "Emergency SOS";
+      const nodeObj = (currentState && currentState.nodes || []).find((n) => n.id === nodeId);
+      const gps = liveGps
+        ? { latitude: liveGps.latitude, longitude: liveGps.longitude }
+        : (nodeObj ? { latitude: nodeObj.gps.latitude, longitude: nodeObj.gps.longitude } : { latitude: 37.7749, longitude: -122.4194 });
+      await apiFetch("/sos/trigger", {
+        method: "POST",
+        body: JSON.stringify({
+          reporter_id,
+          gps,
+          location_node_id: liveGps ? null : nodeId,
+          severity: "critical",
+          description,
+          people_affected: 10,
+          run_watchdog: true,
+        }),
+      });
+      await refreshState();
+    });
+
+    document.getElementById("btn-run-watchdog").addEventListener("click", async () => {
+      await apiFetch("/sos/watchdog", {
+        method: "POST",
+        body: JSON.stringify({ stall_timeout_minutes: 10.0 }),
+      });
+      await refreshState();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.remove("btn-active");
+          b.setAttribute("aria-selected", "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("btn-active");
+        btn.setAttribute("aria-selected", "true");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      })
+    );
+
+    document.querySelectorAll(".log-role-chk").forEach((chk) =>
+      chk.addEventListener("change", () => {
+        if (currentState) renderLogs(currentState);
+      })
+    );
+
+    document.getElementById("assistant-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("assistant-input");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      await sendAssistant(text);
+    });
+
+    document.querySelectorAll(".chip-btn").forEach((btn) =>
+      btn.addEventListener("click", () => sendAssistant(btn.dataset.prompt))
+    );
+
+    // Live GPS toggle (navigator.geolocation)
+    document.getElementById("toggle-live-gps").addEventListener("change", (e) => {
+      const statusEl = document.getElementById("live-gps-status");
+      if (e.target.checked) {
+        if (!("geolocation" in navigator)) {
+          statusEl.textContent = "Geolocation unsupported in this browser.";
+          e.target.checked = false;
+          return;
+        }
+        statusEl.textContent = "Requesting GPS...";
+        gpsWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            liveGps = {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              accuracy_m: Math.round(pos.coords.accuracy || 0),
+            };
+            statusEl.textContent = `Live GPS: ${liveGps.latitude.toFixed(5)}, ${liveGps.longitude.toFixed(5)}`;
+            if (currentState) renderMap(currentState);
+          },
+          (err) => {
+            statusEl.textContent = `GPS error: ${err.message}`;
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+        );
+      } else {
+        if (gpsWatchId !== null && "geolocation" in navigator) {
+          navigator.geolocation.clearWatch(gpsWatchId);
+        }
+        gpsWatchId = null;
+        liveGps = null;
+        statusEl.textContent = "";
+        if (currentState) renderMap(currentState);
+      }
+    });
+
+    // Live Vehicle Movement toggle (3s tick)
+    document.getElementById("toggle-vehicle-move").addEventListener("change", (e) => {
+      if (e.target.checked) {
+        vehicleTimer = setInterval(async () => {
+          try {
+            await apiFetch("/vehicles/tick", {
+              method: "POST",
+              body: JSON.stringify({ step_fraction: 0.25 }),
+            });
+            await refreshState();
+          } catch (err) {
+            console.error(err);
+          }
+        }, 3000);
+      } else if (vehicleTimer !== null) {
+        clearInterval(vehicleTimer);
+        vehicleTimer = null;
+      }
+    });
+
+    buildLayerControls();
+    refreshState();
+  </script>
+</body>
+</html>

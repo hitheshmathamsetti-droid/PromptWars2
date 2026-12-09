@@ -9,7 +9,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import Field
 
@@ -170,6 +170,7 @@ def create_app(
         title="Emergency Response & Supply Chain Coordination API",
         version="1.0.0",
     )
+    api_router = APIRouter()
     application.state.store = store or PlatformStore()
     application.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter(
         max_requests=15, window_seconds=60
@@ -227,18 +228,18 @@ def create_app(
                 headers={"Retry-After": str(retry_after)},
             )
 
-    @application.get("/health")
+    @api_router.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @application.get("/state", response_model=PlatformStateSnapshot)
+    @api_router.get("/state", response_model=PlatformStateSnapshot)
     def get_state(
         request: Request,
         _role: RoleType = Depends(_verify_role(VALID_ROLES)),
     ) -> PlatformStateSnapshot:
         return _get_store(request).snapshot()
 
-    @application.post("/reset", response_model=PlatformStateSnapshot)
+    @api_router.post("/reset", response_model=PlatformStateSnapshot)
     def reset_state(
         request: Request,
         _role: RoleType = Depends(_verify_role({"HQ_COMMANDER"})),
@@ -247,7 +248,7 @@ def create_app(
         current_store.reset()
         return current_store.snapshot()
 
-    @application.post("/dispatch/cycle")
+    @api_router.post("/dispatch/cycle")
     def run_dispatch_cycle(
         request: Request,
         role: RoleType = Depends(_verify_role({"HQ_COMMANDER"})),
@@ -265,7 +266,7 @@ def create_app(
             "trace_entries_added": len(cycle.negotiation_trace),
         }
 
-    @application.post("/reports/field", response_model=FieldReportResponse)
+    @api_router.post("/reports/field", response_model=FieldReportResponse)
     def submit_field_report(
         payload: FieldReportRequest,
         request: Request,
@@ -292,7 +293,7 @@ def create_app(
             network_risk=network_risk,
         )
 
-    @application.post("/sos/trigger")
+    @api_router.post("/sos/trigger")
     def trigger_sos(
         payload: SOSTriggerRequest,
         request: Request,
@@ -319,7 +320,7 @@ def create_app(
             "decision": safety_res.decision.model_dump(mode="json"),
         }
 
-    @application.post("/sos/watchdog")
+    @api_router.post("/sos/watchdog")
     def run_sos_watchdog(
         payload: WatchdogRequest,
         request: Request,
@@ -337,7 +338,7 @@ def create_app(
             "decision": safety_res.decision.model_dump(mode="json"),
         }
 
-    @application.post("/hitl/{order_id}/approve", response_model=HITLDecisionResponse)
+    @api_router.post("/hitl/{order_id}/approve", response_model=HITLDecisionResponse)
     def approve_hitl(
         order_id: str,
         payload: HITLDecisionRequest,
@@ -357,7 +358,7 @@ def create_app(
             hitl_pending_order_ids=list(current_store.hitl_pending_order_ids),
         )
 
-    @application.post("/hitl/{order_id}/reject", response_model=HITLDecisionResponse)
+    @api_router.post("/hitl/{order_id}/reject", response_model=HITLDecisionResponse)
     def reject_hitl(
         order_id: str,
         payload: HITLDecisionRequest,
@@ -381,7 +382,7 @@ def create_app(
             hitl_pending_order_ids=list(current_store.hitl_pending_order_ids),
         )
 
-    @application.post("/inventory/restock")
+    @api_router.post("/inventory/restock")
     def restock_inventory(
         item: SupplyItem,
         request: Request,
@@ -412,7 +413,7 @@ def create_app(
             )
         return {"status": "restocked", "item_id": item.id, "total_inventory_items": len(current_store.inventory)}
 
-    @application.post("/simulate/{event_type}", response_model=SimulatorResponse)
+    @api_router.post("/simulate/{event_type}", response_model=SimulatorResponse)
     def simulate_disaster_event(
         event_type: SimEventType,
         request: Request,
@@ -427,7 +428,7 @@ def create_app(
             hitl_pending_order_ids=list(current_store.hitl_pending_order_ids),
         )
 
-    @application.post("/vehicles/tick")
+    @api_router.post("/vehicles/tick")
     def tick_vehicle_movement(
         payload: VehicleTickRequest,
         request: Request,
@@ -437,7 +438,7 @@ def create_app(
             step_fraction=payload.step_fraction
         )
 
-    @application.get("/comms/status", response_model=CommsStatusResponse)
+    @api_router.get("/comms/status", response_model=CommsStatusResponse)
     def get_comms_status(
         request: Request,
         _role: RoleType = Depends(_verify_role(VALID_ROLES)),
@@ -451,7 +452,7 @@ def create_app(
             offline_queue=queue,
         )
 
-    @application.post("/comms/mode")
+    @api_router.post("/comms/mode")
     def set_comms_mode(
         payload: CommsModeRequest,
         request: Request,
@@ -466,7 +467,7 @@ def create_app(
             "pending_unsynced": sum(1 for p in current_store.offline_queue if not p.synced),
         }
 
-    @application.post("/assistant/command", response_model=AssistantCommandResponse)
+    @api_router.post("/assistant/command", response_model=AssistantCommandResponse)
     def assistant_command(
         payload: AssistantCommandRequest,
         request: Request,
@@ -536,6 +537,13 @@ def create_app(
             result=result_data,
             log_entry=log_entry,
         )
+
+    application.include_router(api_router)
+    application.include_router(api_router, prefix="/api")
+
+    @application.get("/api")
+    def api_root() -> dict[str, str]:
+        return {"status": "ok", "docs": "/docs"}
 
     @application.exception_handler(ValueError)
     async def value_error_handler(_request: Request, exc: ValueError) -> JSONResponse:

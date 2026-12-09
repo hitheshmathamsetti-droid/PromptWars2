@@ -1,10 +1,5 @@
 fastapi
-uvicorn
 pydantic
 python-dotenv
 google-genai
-streamlit
-folium
-streamlit-folium
 networkx
-pytest
