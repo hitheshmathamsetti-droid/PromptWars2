@@ -249,6 +249,7 @@ def create_app(
         return current_store.snapshot()
 
     @api_router.post("/dispatch/cycle")
+    @api_router.post("/dispatch")
     def run_dispatch_cycle(
         request: Request,
         role: RoleType = Depends(_verify_role({"HQ_COMMANDER"})),
@@ -294,6 +295,7 @@ def create_app(
         )
 
     @api_router.post("/sos/trigger")
+    @api_router.post("/sos")
     def trigger_sos(
         payload: SOSTriggerRequest,
         request: Request,
@@ -468,6 +470,7 @@ def create_app(
         }
 
     @api_router.post("/assistant/command", response_model=AssistantCommandResponse)
+    @api_router.post("/assistant", response_model=AssistantCommandResponse)
     def assistant_command(
         payload: AssistantCommandRequest,
         request: Request,

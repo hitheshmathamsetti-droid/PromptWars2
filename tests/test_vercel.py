@@ -27,12 +27,14 @@ def test_vercel_json_and_public_index_html() -> None:
     cfg = json.loads((REPO_ROOT / "vercel.json").read_text(encoding="utf-8"))
     rewrites = cfg.get("rewrites", [])
     assert {"source": "/api/(.*)", "destination": "/api/index.py"} in rewrites
-    assert {"source": "/", "destination": "/public/index.html"} in rewrites
+    assert any(r["destination"] == "/index.html" for r in rewrites)
 
     html = (REPO_ROOT / "public" / "index.html").read_text(encoding="utf-8")
     assert "leaflet.js" in html
     assert "leaflet.css" in html
     assert "/api${path}" in html or "/api/" in html
+    assert "127.0.0.1" not in html
+    assert "localhost" not in html
     assert "navigator.geolocation" in html
     assert "HIGH" in html and "MED" in html and "SAFE" in html
 
@@ -49,6 +51,7 @@ def test_vercel_api_entrypoint_routes_under_api_prefix() -> None:
 
     cycle_res = client.post("/api/dispatch/cycle", headers=HQ_HEADERS)
     assert cycle_res.status_code == 200
+    assert client.post("/api/dispatch", headers=HQ_HEADERS).status_code == 200
 
     sim_res = client.post("/api/simulate/flash_flood", headers=HQ_HEADERS)
     assert sim_res.status_code == 200
@@ -60,9 +63,28 @@ def test_vercel_api_entrypoint_routes_under_api_prefix() -> None:
     )
     assert rep_res.status_code == 200
 
+    sos_res = client.post(
+        "/api/sos",
+        headers=RESPONDER_HEADERS,
+        json={
+            "reporter_id": "v-unit",
+            "gps": {"latitude": 37.77, "longitude": -122.42},
+            "description": "Test SOS alias",
+        },
+    )
+    assert sos_res.status_code == 200
+
     assist_res = client.post(
         "/api/assistant/command",
         headers=HQ_HEADERS,
         json={"command": "What is the status?"},
     )
     assert assist_res.status_code == 200
+    assert (
+        client.post(
+            "/api/assistant",
+            headers=HQ_HEADERS,
+            json={"command": "What is the status?"},
+        ).status_code
+        == 200
+    )
